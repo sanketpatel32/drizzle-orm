@@ -75,6 +75,7 @@ export class SingleStoreCustomColumn<T extends ColumnBaseConfig<'custom', 'Singl
 		this.sqlName = config.customTypeParams.dataType(config.fieldConfig);
 		this.mapTo = config.customTypeParams.toDriver;
 		this.mapFrom = config.customTypeParams.fromDriver;
+		this.selectWrapper = config.customTypeParams.toSelect;
 	}
 
 	getSQLType(): string {
@@ -198,6 +199,19 @@ export interface CustomTypeParams<T extends CustomTypeValues> {
 	 * ```
 	 */
 	fromDriver?: (value: T['driverData']) => T['data'];
+
+	/**
+	 * Optional SQL wrapper applied whenever the column is selected.
+	 * Receives the column reference SQL and must return the SQL to emit in the
+	 * select list.
+	 *
+	 * @example
+	 * To always select `ST_AsText(geom)` instead of `geom`:
+	 * ```
+	 * toSelect: (column) => sql`ST_AsText(${column})`
+	 * ```
+	 */
+	toSelect?: (column: SQL) => SQL;
 }
 
 /**

@@ -244,11 +244,10 @@ export class SingleStoreDialect {
 					chunk.push(sql` as ${sql.identifier(field.fieldAlias)}`);
 				}
 			} else if (is(field, Column)) {
-				if (isSingleTable) {
-					chunk.push(sql.identifier(this.casing.getColumnCasing(field)));
-				} else {
-					chunk.push(field);
-				}
+				const columnSql = isSingleTable
+					? sql.identifier(this.casing.getColumnCasing(field))
+					: sql`${field}`;
+				chunk.push(field.selectWrapper ? field.selectWrapper(columnSql) : columnSql);
 			} else if (is(field, Subquery)) {
 				const entries = Object.entries(field._.selectedFields) as [
 					string,

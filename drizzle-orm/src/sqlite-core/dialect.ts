@@ -220,13 +220,10 @@ export abstract class SQLiteDialect {
 						);
 					}
 				} else {
-					if (isSingleTable) {
-						chunk.push(sql.identifier(this.casing.getColumnCasing(field)));
-					} else {
-						chunk.push(
-							sql`${sql.identifier(tableName)}.${sql.identifier(this.casing.getColumnCasing(field))}`,
-						);
-					}
+					const columnSql = isSingleTable
+						? sql.identifier(this.casing.getColumnCasing(field))
+						: sql`${sql.identifier(tableName)}.${sql.identifier(this.casing.getColumnCasing(field))}`;
+					chunk.push(field.selectWrapper ? field.selectWrapper(columnSql) : columnSql);
 				}
 			} else if (is(field, Subquery)) {
 				const entries = Object.entries(field._.selectedFields) as [

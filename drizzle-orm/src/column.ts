@@ -86,6 +86,14 @@ export abstract class Column<
 	readonly generated: GeneratedColumnConfig<T['data']> | undefined = undefined;
 	readonly generatedIdentity: GeneratedIdentityConfig | undefined = undefined;
 
+	/**
+	 * Optional wrapper applied to the column reference when it appears in a
+	 * select list, e.g. `ST_AsText("geom")` instead of `"geom"`. Only custom
+	 * column types set this.
+	 * @internal
+	 */
+	selectWrapper?: (column: SQL) => SQL;
+
 	protected config: ColumnRuntimeConfig<T['data'], TRuntimeConfig>;
 
 	constructor(
