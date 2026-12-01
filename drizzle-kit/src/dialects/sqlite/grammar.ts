@@ -306,10 +306,12 @@ export const Text: SqlType = {
 				return v;
 			});
 
-			return {
-				def: stringify(parsed, undefined, undefined, true)!,
-				options: { mode: 'json' },
-			};
+			if (typeof parsed === 'object' && parsed !== null) {
+				return {
+					def: stringify(parsed, undefined, undefined, true)!,
+					options: { mode: 'json' },
+				};
+			}
 		} catch {}
 
 		const escaped = trimChar(value, "'").replaceAll("''", "'").replaceAll('"', '\\"');
