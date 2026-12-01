@@ -1,4 +1,4 @@
-import { getTableName, is, SQL } from 'drizzle-orm';
+import { getColumnTable, getTableName, is, SQL } from 'drizzle-orm';
 import { Relations } from 'drizzle-orm/_relations';
 import type { AnySQLiteColumn, AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import {
@@ -290,5 +290,15 @@ export const defaultFromColumn = (
 	if (typeof def === 'undefined') return null; // '', 0, false, etc.
 	if (is(def, SQL)) return sqlToStr(def);
 	if (is(column, SQLiteTimestamp)) return Int.defaultFromDrizzle(def, column.mode);
-	return typeFor(column.getSQLType()).defaultFromDrizzle(def);
+	try {
+		return typeFor(column.getSQLType()).defaultFromDrizzle(def);
+	} catch (error) {
+		if (error instanceof Error && error.message.startsWith('unexpected default:')) {
+			throw new Error(
+				`unexpected default for column "${getTableName(getColumnTable(column))}"."${column.name}": ${def}`,
+				{ cause: error },
+			);
+		}
+		throw error;
+	}
 };
