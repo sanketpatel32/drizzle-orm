@@ -90,6 +90,50 @@ export const stripSqlComments = (sql: string): string => {
 	return result;
 };
 
+/**
+ * Splits a CREATE TABLE body at commas outside parentheses and quoted
+ * identifiers or string literals.
+ */
+const splitSqliteDefinitions = (body: string): string[] => {
+	const definitions: string[] = [];
+	let depth = 0;
+	let quote: string | null = null;
+	let current = '';
+
+	for (let i = 0; i < body.length; i++) {
+		const char = body[i];
+
+		if (quote) {
+			current += char;
+			if (char !== quote) continue;
+			if (quote !== ']' && body[i + 1] === quote) {
+				current += body[i + 1];
+				i++;
+				continue;
+			}
+			quote = null;
+			continue;
+		}
+
+		if (char === "'" || char === '"' || char === '`' || char === '[') {
+			quote = char === '[' ? ']' : char;
+		} else if (char === '(') {
+			depth++;
+		} else if (char === ')') {
+			depth--;
+		} else if (char === ',' && depth === 0) {
+			definitions.push(current);
+			current = '';
+			continue;
+		}
+
+		current += char;
+	}
+
+	definitions.push(current);
+	return definitions;
+};
+
 export const nameForForeignKey = (fk: Pick<ForeignKey, 'table' | 'columns' | 'tableTo' | 'columnsTo'>) => {
 	return `fk_${fk.table}_${fk.columns.join('_')}_${fk.tableTo}_${fk.columnsTo.join('_')}_fk`;
 };
@@ -682,7 +726,7 @@ export function parseSqliteDdl(rawDdl: string): IParseResult {
 	});
 
 	// split the remaining body into individual definition parts
-	const definitions = tableBody.split(',').filter((def) => def.trim() !== '');
+	const definitions = splitSqliteDefinitions(tableBody).filter((def) => def.trim() !== '');
 
 	const inlineConstraintNameRegex = new RegExp(`CONSTRAINT\\s+(${ident})`, 'i');
 	for (const def of definitions) {
@@ -772,7 +816,7 @@ export function parseSqliteFks(ddl: string): IFkConstraint[] {
 	});
 
 	// find inline REFERENCES on the cleaned string
-	const definitions = tableBody.split(',').filter((def) => def.trim() !== '');
+	const definitions = splitSqliteDefinitions(tableBody).filter((def) => def.trim() !== '');
 
 	for (const def of definitions) {
 		const trimmedDef = def.trim();
