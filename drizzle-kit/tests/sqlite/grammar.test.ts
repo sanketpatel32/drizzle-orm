@@ -4,6 +4,7 @@ import {
 	parseSqliteIndex,
 	parseViewSQL,
 	stripSqlComments,
+	Text,
 } from 'src/dialects/sqlite/grammar';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { prepareTestDatabase, TestDatabase } from './mocks';
@@ -458,6 +459,27 @@ describe('parse ddl', (t) => {
 				columns: [`column`],
 			},
 			checks: [],
+		});
+	});
+});
+
+// https://github.com/drizzle-team/drizzle-orm/issues/6752
+describe('text default to TypeScript', () => {
+	test('scalar JSON-looking strings stay plain strings', () => {
+		expect(Text.toTs(`'7'`, 'text')).toBe('"7"');
+		expect(Text.toTs(`'true'`, 'text')).toBe('"true"');
+		expect(Text.toTs(`'null'`, 'text')).toBe('"null"');
+		expect(Text.toTs(`'"x"'`, 'text')).toBe('"\\"x\\""');
+	});
+
+	test('objects and arrays use JSON mode', () => {
+		expect(Text.toTs(`'{"k":1}'`, 'text')).toStrictEqual({
+			def: '{"k":1}',
+			options: { mode: 'json' },
+		});
+		expect(Text.toTs(`'[1]'`, 'text')).toStrictEqual({
+			def: '[1]',
+			options: { mode: 'json' },
 		});
 	});
 });

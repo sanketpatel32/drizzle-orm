@@ -482,6 +482,32 @@ test('introspect text type', async () => {
 	expect(generateSqlStatements).toStrictEqual([]);
 });
 
+// https://github.com/drizzle-team/drizzle-orm/issues/6752
+test('introspect scalar JSON-looking text defaults', async () => {
+	const sqlite = new Database(':memory:');
+
+	const schema = {
+		table: sqliteTable('table', {
+			id: integer('id').primaryKey(),
+			numericString: text('numeric_string').default('7'),
+			booleanString: text('boolean_string').default('true'),
+			nullString: text('null_string').default('null'),
+			quotedString: text('quoted_string').default('"x"'),
+			jsonObject: text('json_object', { mode: 'json' }).default({ k: 1 }),
+			jsonArray: text('json_array', { mode: 'json' }).default([1]),
+		}),
+	};
+
+	const { pushSqlStatements: sqlStatements, generateSqlStatements } = await diffAfterPull(
+		sqlite,
+		schema,
+		'introspect_scalar_json_text_defaults',
+	);
+
+	expect(sqlStatements).toStrictEqual([]);
+	expect(generateSqlStatements).toStrictEqual([]);
+});
+
 // https://github.com/drizzle-team/drizzle-orm/issues/3590
 test('introspect composite pk + check', async () => {
 	const sqlite = new Database(':memory:');

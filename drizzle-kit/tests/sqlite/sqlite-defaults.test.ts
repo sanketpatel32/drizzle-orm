@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { blob, int, integer, numeric, real, text } from 'drizzle-orm/sqlite-core';
+import { blob, int, integer, numeric, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { defaultFromColumn } from 'src/dialects/sqlite/drizzle';
 import { DB } from 'src/utils';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { diffDefault, prepareTestDatabase, TestDatabase } from './mocks';
@@ -102,6 +103,12 @@ test('text', async () => {
 	expect.soft(res10).toStrictEqual([]);
 	expect.soft(res11).toStrictEqual([]);
 	expect.soft(res12).toStrictEqual([]);
+});
+
+test('unsupported text default error includes table and column names', () => {
+	const column = sqliteTable('table', { column: text().default(7 as any) }).column;
+
+	expect(() => defaultFromColumn(column)).toThrow('unexpected default for column "table"."column": 7');
 });
 
 test('real', async () => {
