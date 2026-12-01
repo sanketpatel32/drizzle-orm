@@ -1313,6 +1313,37 @@ CREATE TABLE "t_default" (
 	expect(generateSqlStatements).toStrictEqual([]);
 });
 
+// https://github.com/drizzle-team/drizzle-orm/issues/6764
+test('pull keeps inline constraints on types with precision and scale', async () => {
+	const sqlite = new Database(':memory:');
+	const db = dbFrom(sqlite);
+
+	await db.run(`CREATE TABLE parent (x DECIMAL(10,2) PRIMARY KEY);`);
+	await db.run(`CREATE TABLE prices (
+	"id" INTEGER PRIMARY KEY,
+	"amount" DECIMAL(10,2) UNIQUE,
+	"spaced" DECIMAL(10, 2) UNIQUE,
+	"amount_default" DECIMAL(10,2) DEFAULT 1.5 UNIQUE,
+	"fk_amount" DECIMAL(10,2) REFERENCES parent(x)
+);`);
+
+	const {
+		pushStatements,
+		pushSqlStatements,
+		generateStatements,
+		generateSqlStatements,
+		ddlAfterPull,
+	} = await diffAfterPull(sqlite, {}, 'sqlite-precision-type-inline-constraints');
+
+	expect(pushStatements).toStrictEqual([]);
+	expect(generateStatements).toStrictEqual([]);
+	expect(pushSqlStatements).toStrictEqual([]);
+	expect(generateSqlStatements).toStrictEqual([]);
+	expect(ddlAfterPull.uniques.list().length).toBe(3);
+	expect(ddlAfterPull.fks.list().length).toBe(1);
+	expect(ddlAfterPull.fks.list()[0].columns).toStrictEqual(['fk_amount']);
+});
+
 test('issue No2993', async () => {
 	const sqlite = new Database(':memory:');
 	const db = dbFrom(sqlite);

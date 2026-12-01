@@ -1,6 +1,7 @@
 import {
 	isNonConstantDefault,
 	parseSqliteDdl,
+	parseSqliteFks,
 	parseSqliteIndex,
 	parseViewSQL,
 	stripSqlComments,
@@ -382,6 +383,68 @@ describe('parse ddl', (t) => {
 			pk: { name: null, columns: [] },
 			checks: [],
 		});
+	});
+
+	test('inline uniques with commas in column definitions', async () => {
+		const ddl = `CREATE TABLE prices (
+			id INTEGER PRIMARY KEY,
+			amount DECIMAL(10,2) UNIQUE,
+			spaced DECIMAL(10, 2) UNIQUE,
+			amount_default DECIMAL(10,2) DEFAULT 1.50 UNIQUE,
+			string_default TEXT DEFAULT 'a,b' UNIQUE,
+			expression_default INTEGER DEFAULT (strftime('%s','now')) UNIQUE,
+			"quoted,column" DECIMAL(10,2) UNIQUE,
+			\`backtick,column\` DECIMAL(10,2) UNIQUE,
+			[bracket,column] DECIMAL(10,2) UNIQUE,
+			code VARCHAR(40) UNIQUE
+		)`;
+
+		await db.run(ddl);
+
+		expect(parseSqliteDdl(ddl)).toStrictEqual({
+			uniques: [
+				{ name: null, columns: ['amount'] },
+				{ name: null, columns: ['spaced'] },
+				{ name: null, columns: ['amount_default'] },
+				{ name: null, columns: ['string_default'] },
+				{ name: null, columns: ['expression_default'] },
+				{ name: null, columns: ['quoted,column'] },
+				{ name: null, columns: ['backtick,column'] },
+				{ name: null, columns: ['bracket,column'] },
+				{ name: null, columns: ['code'] },
+			],
+			pk: { name: null, columns: ['id'] },
+			checks: [],
+		});
+	});
+
+	test('named inline primary key on a type with precision and scale', async () => {
+		const ddl = 'CREATE TABLE prices (amount DECIMAL(10,2) CONSTRAINT prices_pk PRIMARY KEY)';
+
+		await db.run(ddl);
+
+		expect(parseSqliteDdl(ddl)).toStrictEqual({
+			uniques: [],
+			pk: { name: 'prices_pk', columns: ['amount'] },
+			checks: [],
+		});
+	});
+
+	test('inline foreign key on a type with precision and scale', async () => {
+		await db.run('CREATE TABLE parent (x DECIMAL(10,2) PRIMARY KEY)');
+		const ddl = 'CREATE TABLE prices (amount DECIMAL(10,2) REFERENCES parent(x))';
+
+		await db.run(ddl);
+
+		expect(parseSqliteFks(ddl)).toStrictEqual([
+			{
+				name: null,
+				fromTable: 'prices',
+				toTable: 'parent',
+				fromColumns: ['amount'],
+				toColumns: ['x'],
+			},
+		]);
 	});
 
 	test('pk #1', () => {
